@@ -1,5 +1,5 @@
 from lib.dataset import createModularAdditionData, randomSplit, CustomDataset
-from lib.transformer import Transformer, remap_and_load_state_dict
+from lib.model import Transformer, remap_and_load_state_dict
 import torch
 from torch.utils.data import DataLoader
 import json

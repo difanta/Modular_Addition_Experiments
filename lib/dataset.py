@@ -1,10 +1,10 @@
-from typing import Any, Tuple
+from typing import Any, Callable, Tuple
 from torch.utils.data import Dataset
 import torch
 import math
 
-def createModularAdditionData(module: int):
-    return torch.Tensor([[i, j, (i+j) % module] for i in range(module) for j in range(module)]).to(dtype=torch.int)
+def createBinaryModularData(module: int, function: Callable[[int, int], int]):
+    return torch.Tensor([[i, j, function(i,j) % module] for i in range(module) for j in range(module)]).to(dtype=torch.long)
 
 def randomSplit(n: int, fractions: Tuple[float, float, float], device) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     factor = n/(fractions[0]+fractions[1]+fractions[2])

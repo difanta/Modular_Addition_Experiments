@@ -1,5 +1,5 @@
-from lib.dataset import createModularAdditionData, randomSplit, CustomDataset
-from lib.transformer import Transformer
+from lib.dataset import createBinaryModularData, randomSplit, CustomDataset
+from lib.model import Transformer, MLP
 import torch
 from torch.utils.data import DataLoader
 from torchinfo import summary
@@ -16,8 +16,9 @@ module = 113
 
 # Dataset
 
-data = createModularAdditionData(module)
-train_dataset, val_dataset, test_dataset = (CustomDataset(data, indices) for indices in randomSplit(data.size(0), fractions=(0.3, 0.7, 0.0), device=data.device))
+data = createBinaryModularData(module, lambda i,j: (i ** 2) + 2*i*j + (j**2))
+alpha = 0.5
+train_dataset, val_dataset, test_dataset = (CustomDataset(data, indices) for indices in randomSplit(data.size(0), fractions=(alpha, 1-alpha, 0.0), device=data.device))
 
 train_loader = DataLoader(train_dataset, batch_size=len(train_dataset), shuffle=True, pin_memory=True)
 val_loader = DataLoader(val_dataset, batch_size=len(val_dataset), shuffle=False, pin_memory=True)
@@ -25,20 +26,20 @@ test_loader = DataLoader(test_dataset, batch_size=len(test_dataset)+1, shuffle=F
 
 # Model
 
-model = Transformer(d_model=16, n_heads=1, mlp_dim_multiplier=4, vocab_size=module, n_layers=1, constant_attn=False).to(device)
+model = Transformer(d_model=128, n_heads=1, mlp_dim_multiplier=4, vocab_size=module, n_layers=1, constant_attn=False).to(device)
 
 a, b, label = (i.to(device) for i in next(iter(train_loader)))
 summary(model, input_data=(a, b))
 
 # Training
 
-criterion = cross_entropy_high_precision
+criterion = CrossEntropyLoss()
 optimizer = AdamW(lr=0.001, params=model.parameters(), weight_decay=1.0)
-epochs = 30000
+epochs = 10000
 
-loss_train, loss_val, acc_train, acc_val, norm, grad_norm = train(model=model, optimizer=optimizer, criterion=criterion, dataloader_train=train_loader, dataloader_val=val_loader, epochs=epochs, device=device, output_stats_every=1)
+loss_train, loss_val, acc_train, acc_val, norm, grad_norm = train(model=model, optimizer=optimizer, criterion=criterion, dataloader_train=train_loader, dataloader_val=val_loader, epochs=epochs, device=device, output_stats_every=1, make_labels_onehot=True)
 
-PATH = "./data/transformer_clock_2"
+PATH = "./data/mlp_cat_quadr"
 choice = input(f"wish to save to '{PATH}'? y for yes, default no: ")
 
 if choice.lower() == "y":
