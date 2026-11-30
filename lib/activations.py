@@ -38,7 +38,7 @@ def resolve_activation_name(s: str) -> Module:
         return Multiplication()
     elif s=="addition":
         return Multiplication()
-    elif s=="none":
+    elif s=="identity":
         return Identity()
     else:
         raise Exception(f"activation '{s}' not currently supported")

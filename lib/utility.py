@@ -1,3 +1,5 @@
+import math
+
 import torch
 
 def get_best_accelerator():
@@ -49,6 +51,28 @@ def get_dht_basis(N, device='cpu', dtype=torch.float32):
     W = W / torch.sqrt(torch.tensor(float(N), device=device))
 
     return W.to(dtype)
+
+def get_ln_dft_basis(N, device='cpu', dtype=torch.complex64):
+    """
+    Returns the N x N unitary DLFT matrix.
+    """
+    # Create indices from 0 to N-1
+    n = torch.arange(N, device=device) 
+    
+    # Create a 2D grid of indices (N, N) using outer product
+    j, k = torch.meshgrid(n, n, indexing='ij')
+    
+    # Compute the complex exponential
+    # Note: In PyTorch, '1j' is the imaginary unit
+    W = torch.pow(j, -2j * torch.pi * k / (N-1))
+    W[0] = torch.zeros((W.size(0)), device=device)
+    W[:,0] = torch.zeros((W.size(0)), device=device)
+    W[0,0] = 1
+
+    return W.to(dtype)
+
+def get_canonical_basis(N, device='cpu', dtype=torch.float32):
+   return torch.eye(N, device=device, dtype=dtype)
 
 def complex_sign(z):
     """Element-wise sign function for complex tensors (phase extraction)."""

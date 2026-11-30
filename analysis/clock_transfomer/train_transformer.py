@@ -1,9 +1,9 @@
-from lib.dataset import createBinaryModularData, createBinaryModularData, randomSplit, CustomDataset
-from lib.model import Transformer, MLP
+from lib.dataset import createBinaryModularData, randomSplit, CustomBinaryDataset
+from analysis.clock_transfomer.model import Transformer
 import torch
 from torch.utils.data import DataLoader
 from torchinfo import summary
-from torch.nn import MSELoss, CrossEntropyLoss
+from torch.nn import CrossEntropyLoss
 from torch.optim import AdamW
 from lib.train import train, cross_entropy_high_precision
 from lib.utility import get_best_accelerator
@@ -16,9 +16,9 @@ module = 113
 
 # Dataset
 
-data = createBinaryModularData(module, lambda i,j: i*j)
-alpha = 0.3
-train_dataset, val_dataset, test_dataset = (CustomDataset(data, indices) for indices in randomSplit(data.size(0), fractions=(alpha, 1-alpha, 0.0), device=data.device))
+data = createBinaryModularData(module, lambda i,j: (i ** 2) + 2*i*j + (j**2))
+alpha = 0.5
+train_dataset, val_dataset, test_dataset = (CustomBinaryDataset(data, indices) for indices in randomSplit(data.size(0), fractions=(alpha, 1-alpha, 0.0), device=data.device))
 
 train_loader = DataLoader(train_dataset, batch_size=len(train_dataset), shuffle=True, pin_memory=True)
 val_loader = DataLoader(val_dataset, batch_size=len(val_dataset), shuffle=False, pin_memory=True)
@@ -26,38 +26,28 @@ test_loader = DataLoader(test_dataset, batch_size=len(test_dataset)+1, shuffle=F
 
 # Model
 
-model = MLP("stack", [113, 113, 113], ["multiplication", "none"]).to(device)
+model = Transformer(d_model=128, n_heads=1, mlp_dim_multiplier=4, vocab_size=module, n_layers=1, constant_attn=False).to(device)
 
 a, b, label = (i.to(device) for i in next(iter(train_loader)))
 summary(model, input_data=(a, b))
 
 # Training
 
-criterion = MSELoss()
+criterion = CrossEntropyLoss()
 optimizer = AdamW(lr=0.001, params=model.parameters(), weight_decay=1.0)
-epochs = 20000
+epochs = 10000
 
 loss_train, loss_val, acc_train, acc_val, norm, grad_norm = train(model=model, optimizer=optimizer, criterion=criterion, dataloader_train=train_loader, dataloader_val=val_loader, epochs=epochs, device=device, output_stats_every=1, make_labels_onehot=True)
 
-PATH = "./data/multiplication_mlp_stack_mult_mse"
-choice = input(f"wish to save to '{PATH}'? y for yes, r for rename, default no: ").strip().lower()
+PATH = "./data/mlp_cat_quadr"
+choice = input(f"wish to save to '{PATH}'? y for yes, default no: ")
 
-if choice == "y":
+if choice.lower() == "y":
     torch.save(model.state_dict(), PATH+".pt")
 
     with open(PATH+".json", 'w') as f:
         json.dump({"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm}, f, indent=4)
 
     print(f"Saved to {PATH+".pt"} and {PATH+".json"}")
-elif choice == 'r':
-    PATH = input(f"input the path: ").strip().lower()
-
-    if PATH != "":
-        torch.save(model.state_dict(), PATH+".pt")
-        with open(PATH+".json", 'w') as f:
-            json.dump({"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm}, f, indent=4)
-        print(f"Saved to {PATH+".pt"} and {PATH+".json"}")
-    else:
-        print("Empty Path provided: Not saving")
 else:
     print("Not saved")

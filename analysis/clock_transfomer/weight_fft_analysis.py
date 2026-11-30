@@ -1,5 +1,5 @@
 from lib.utility import get_best_accelerator
-from lib.model import Transformer, remap_and_load_state_dict
+from analysis.clock_transfomer.model import Transformer, remap_and_load_state_dict
 import torch
 import matplotlib.pyplot as plt
 import numpy as np

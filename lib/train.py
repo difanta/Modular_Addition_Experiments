@@ -31,17 +31,17 @@ def train(
       model.train()
       n_train_batches, total_loss_train, n_correct_train, total_n_train, total_grad_norm = 0, 0, 0, 0, 0
 
-      for a, b, label in dataloader_train:
-        a, b = a.to(device), b.to(device)
+      for inputs, label in dataloader_train:
+        inputs = [inpt.to(device) for inpt in inputs]
         optimizer.zero_grad()
-        output = model(a, b)
+        output = model(inputs)
         label = torch.nn.functional.one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_onehot else label.to(device=device, dtype=torch.long)
         loss = criterion(output, label)
         total_loss_train += loss.item() # type: ignore
         n_train_batches += 1
 
         n_correct_train += (output.argmax(-1) == (label.argmax(-1) if make_labels_onehot else label)).sum().item()
-        total_n_train += a.size(0)
+        total_n_train += inputs[0].size(0)
 
         loss.backward()
         total_grad_norm += calc_grad_norm(model, name_exploded_gradients=True)
@@ -59,16 +59,16 @@ def train(
       n_val_batches, total_loss_val, n_correct_val, total_n_val = 0, 0, 0, 0
       with torch.no_grad():
         model.eval()
-        for a, b, label in dataloader_val:
-          a, b = a.to(device), b.to(device)
-          output = model(a, b)
+        for inputs, label in dataloader_val:
+          inputs = [inpt.to(device) for inpt in inputs]
+          output = model(inputs)
           label = torch.nn.functional.one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_onehot else label.to(device=device, dtype=torch.long)
           loss = criterion(output, label)
           total_loss_val += loss.item() # type: ignore
           n_val_batches += 1
 
           n_correct_val += (output.argmax(-1) == (label.argmax(-1) if make_labels_onehot else label)).sum().item()
-          total_n_val += a.size(0)
+          total_n_val += inputs[0].size(0)
 
       # loss and acc, norm statistics
       avg_loss_val = total_loss_val/n_val_batches
@@ -98,15 +98,15 @@ def test(
   ):
   model.eval()
   n_batches_test, loss, n_correct,  total_n = 0, 0, 0, 0
-  for a, b, label in dataloader_test:
-    a, b = a.to(device), b.to(device)
-    output = model(a, b)
+  for inputs, label in dataloader_test:
+    inputs = [inpt.to(device) for inpt in inputs]
+    output = model(inputs)
     label = label.to(device=device, dtype=torch.long)
     loss += criterion(output, label)
     n_batches_test += 1
 
     n_correct += (output.argmax(-1) == label).sum().item()
-    total_n += a.size(0)
+    total_n += inputs[0].size(0)
 
   loss_test = loss.item()/n_batches_test # type: ignore
   acc = 100.0 * n_correct / total_n
