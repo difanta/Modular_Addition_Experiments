@@ -1,4 +1,5 @@
 import json
+import sys
 import torch
 from lib.svd_and_pk import lowrank_svd, match_and_calc_PK
 from lib.utility import get_best_accelerator, get_canonical_basis
@@ -16,7 +17,7 @@ module = 113
 activations = ["quadratic"]
 model = MultipleActivationMLP(num_tokens=2, sizes=[113, 113, 113], activations=activations).to(device)
 
-PATH = "./data/multi_activation/mlp_multiplication_only_mse"
+PATH = sys.path[0] + "/data/multi_activation/mlp_multiplication_only_mse"
 model.load_state_dict(torch.load(PATH, weights_only=True, map_location=torch.device(device)), strict=True)
 
 model.eval()

@@ -10,6 +10,7 @@ from lib.visualization import visualize_2D_matrix
 import matplotlib.pyplot as plt
 from lib.utility import get_dft_basis, get_dht_basis
 from model import MLP
+import sys
 
 device = get_best_accelerator()
 print(device)
@@ -20,8 +21,8 @@ module = 113
 
 model = MLP("stack", [113, 113, 113], ["multiplication", "identity"])
 
-PATH = "./data/2L_MLP/multiplication_mlp_stack_mult_mse"
-model.load_state_dict(torch.load(PATH, weights_only=True, map_location=torch.device(device)), strict=True)
+PATH = sys.path[0] + "/data/multiplication_mlp_stack_mult_mse"
+model.load_state_dict(torch.load(PATH + '.pt', weights_only=True, map_location=torch.device(device)), strict=True)
 
 model.eval()
 

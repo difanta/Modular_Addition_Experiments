@@ -1,4 +1,5 @@
 import json
+import sys
 from typing import Callable, Tuple
 import torch
 from lib.utility import get_best_accelerator, get_canonical_basis, get_ln_dft_basis
@@ -90,7 +91,7 @@ module = 113
 
 model = Transformer(d_model=128, n_heads=4, mlp_dim_multiplier=4, vocab_size=module, n_layers=1, constant_attn=False).to(device)
 
-PATH = "./data/multiplication_mlp_stack_mult_mse"
+PATH = sys.path[0] + "/data/multiplication_mlp_stack_mult_mse"
 
 remap_and_load_state_dict(model, PATH+".pt", device, weights_only=True, strict=True)
 model.eval()

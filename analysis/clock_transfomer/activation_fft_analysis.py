@@ -1,3 +1,5 @@
+import sys
+
 from lib.dataset import createBinaryModularData, randomSplit, CustomBinaryDataset
 from analysis.clock_transfomer.model import Transformer, remap_and_load_state_dict
 import torch
@@ -27,7 +29,7 @@ val_loader = DataLoader(val_dataset, batch_size=len(val_dataset), shuffle=False,
 
 model = Transformer(d_model=128, n_heads=4, mlp_dim_multiplier=4, vocab_size=module, n_layers=1, constant_attn=False).to(device)
 
-PATH = "./data/transformer_clock_1"
+PATH = sys.path[0] + "/data/transformer_clock_1"
 
 remap_and_load_state_dict(model, PATH+".pt", device, weights_only=True, strict=False)
 model.eval()

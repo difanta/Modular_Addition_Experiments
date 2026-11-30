@@ -1,3 +1,5 @@
+import sys
+
 from lib.dataset import CustomDataset, createBinaryModularData, createBinaryModularData, randomSplit, CustomBinaryDataset
 import torch
 from torch.utils.data import DataLoader
@@ -41,8 +43,9 @@ epochs = 20000
 
 loss_train, loss_val, acc_train, acc_val, norm, grad_norm = train(model=model, optimizer=optimizer, criterion=criterion, dataloader_train=train_loader, dataloader_val=val_loader, epochs=epochs, device=device, output_stats_every=1, make_labels_onehot=True)
 
-PATH = "./data/mlp_multi_mse"
+PATH = "/data/mlp_multi_mse"
 choice = input(f"wish to save to '{PATH}'? y for yes, r for rename, default no: ").strip().lower()
+PATH = sys.path[0] + PATH
 
 if choice == "y":
     torch.save(model.state_dict(), PATH+".pt")
@@ -53,6 +56,7 @@ if choice == "y":
     print(f"Saved to {PATH+".pt"} and {PATH+".json"}")
 elif choice == 'r':
     PATH = input(f"input the path: ").strip().lower()
+    PATH = sys.path[0] + PATH
 
     if PATH != "":
         torch.save(model.state_dict(), PATH+".pt")
