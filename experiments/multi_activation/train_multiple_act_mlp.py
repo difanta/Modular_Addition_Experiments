@@ -9,7 +9,7 @@ from torch.nn import MSELoss
 from torch.optim import AdamW
 from lib.optimizer import AdamWWithL1
 from lib.train import train
-from lib.utility import build_training_from_config, get_best_accelerator, save, load_configs_and_stats, build_model_from_config
+from lib.utility import build_training_from_config, get_best_accelerator, save, load, build_model_from_config
 from experiments.multi_activation.model import MultipleActivationMLP
 
 def row_entropy_loss(logits, scores):
@@ -38,8 +38,8 @@ test_loader = DataLoader(test_dataset, batch_size=len(test_dataset)+1, shuffle=F
 
 # Model
 
-PATH = "/data/multiplication_multi-mlp_softmax"
-#state_dict, config, stats, training_config = load_configs_and_stats(path=PATH, weights_only=True, device=device)
+DIR_NAME = "multiplication_multi-mlp_softmax"
+#state_dict, config, stats, training_config = load(path=f"{sys.path[0]}/data/{DIR_NAME}/", weights_only=True, device=device)
 
 config = {
   "num_tokens": 2,
@@ -78,19 +78,17 @@ training_config = {
 
 criterion, optimizer, model_loss, epochs, make_labels_one_hot = build_training_from_config(training_config, model, globals())
 
-loss_train, loss_val, acc_train, acc_val, norm, grad_norm = train(model=model, optimizer=optimizer, criterion=criterion, dataloader_train=train_loader, dataloader_val=val_loader, epochs=epochs, device=device, output_stats_every=1, make_labels_onehot=make_labels_one_hot, model_loss=model_loss)
+loss_train, loss_val, acc_train, acc_val, norm, grad_norm = train(model=model, optimizer=optimizer, criterion=criterion, dataloader_train=train_loader, dataloader_val=val_loader, epochs=epochs, device=device, output_stats_every=1, make_labels_one_hot=make_labels_one_hot, model_loss=model_loss)
 
-choice = input(f"wish to save to '{PATH}'? y for yes, r for rename, default no: ").strip().lower()
-PATH = sys.path[0] + PATH
+choice = input(f"wish to save as '{DIR_NAME}'? y for yes, r for rename, default no: ").strip().lower()
 
 if choice == "y":
-    save(model, PATH, config, training_config, stats={"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm})
+    save(model, f"{sys.path[0]}/data/{DIR_NAME}/", config, training_config, stats={"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm})
 elif choice == 'r':
-    PATH = input(f"input the path, relative to the file location: ").strip().lower()
-    PATH = sys.path[0] + PATH
+    DIR_NAME = input(f"input the path, relative to the file location: ").strip().lower()
 
-    if PATH != "":
-        save(model, PATH, config, training_config, stats={"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm})
+    if DIR_NAME != "":
+        save(model, f"{sys.path[0]}/data/{DIR_NAME}/", config, training_config, stats={"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm})
     else:
         print("Empty Path provided: Not saving")
 else:

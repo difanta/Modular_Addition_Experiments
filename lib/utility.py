@@ -5,24 +5,51 @@ import types
 import torch
 import marshal
 
-def load_configs_and_stats(path, weights_only, device):
-    state_dict = torch.load(path+'.pt', weights_only=weights_only, map_location=torch.device(device))
+PARAMETERS_FILENAME = "parameters.pt"
+CONFIG_FILENAME = "config.json"
+STATS_FILENAME = "stats.json"
+TRAINING_FILENAME = "training_config.json"
+
+def load(path, weights_only, device):
+    state_dict = torch.load(path+PARAMETERS_FILENAME, weights_only=weights_only, map_location=torch.device(device))
 
     config = None
-    with open(path+'_config.json', 'r') as f:
+    with open(path+CONFIG_FILENAME, 'r') as f:
         config = json.load(f)
 
     stats = None
-    with open(path+".json", 'r') as f:
+    with open(path+STATS_FILENAME, 'r') as f:
         stats = json.load(f)
 
     training_config = None
-    with open(path+"_training.json", "rb") as f:
+    with open(path+TRAINING_FILENAME, "rb") as f:
         training_config = marshal.load(f)
 
     return state_dict, config, stats, training_config
 
-def build_model_from_config(model_class, state_dict, config, device, substitutions: list[dict[str, str]], strict=True):
+def load_stats_and_model(path, weights_only, device):
+    state_dict = torch.load(path+PARAMETERS_FILENAME, weights_only=weights_only, map_location=torch.device(device))
+    stats = None
+    with open(path+STATS_FILENAME, 'r') as f:
+        stats = json.load(f)
+
+    return state_dict, stats
+
+def save(model, path, config, training_config, stats):
+    torch.save(model.state_dict(), path+PARAMETERS_FILENAME)
+
+    with open(path+CONFIG_FILENAME, 'w') as f:
+        json.dump(config, f, indent=4)
+
+    with open(path+STATS_FILENAME, 'w') as f:
+        json.dump(stats, f, indent=4)
+
+    with open(path+TRAINING_FILENAME, 'wb') as f:
+        marshal.dump(training_config, f)
+
+    print(f"Saved to {path}/ {PARAMETERS_FILENAME}, {CONFIG_FILENAME}, {STATS_FILENAME}, {TRAINING_FILENAME}")
+
+def build_model_from_config(model_class, state_dict, config, device, substitutions: list[tuple[str, str]], strict=True):
     model = model_class(**config).to(device)
 
     if state_dict is not None:
@@ -41,19 +68,21 @@ def build_model_from_config(model_class, state_dict, config, device, substitutio
     
     return model
 
-def save(model, path, config, training_config, stats):
-    torch.save(model.state_dict(), path+".pt")
+def new_build_training_from_config(config, model, globals):
+    instantiated_config = types.FunctionType(config, globals=globals)(model)
 
-    with open(path+"_config.json", 'w') as f:
-        json.dump(config, f, indent=4)
+    criterion = instantiated_config["criterion"]["class"](**instantiated_config["criterion"]["args"])
 
-    with open(path+".json", 'w') as f:
-        json.dump(stats, f, indent=4)
+    optimizer = instantiated_config["optimizer"]["class"](**instantiated_config["optimizer"]["args"])
 
-    with open(path+"_training.json", 'wb') as f:
-        marshal.dump(training_config, f)
+    model_loss = None
+    if instantiated_config["model_loss"] is not None:
+        model_loss = instantiated_config["model_loss"]["class"](**instantiated_config["model_loss"]["args"])
 
-    print(f"Saved to {path} .pt, .json, _config.json, ._training.json")
+    epochs = instantiated_config["epochs"]
+    make_labels_one_hot = instantiated_config["make_labels_one_hot"]
+
+    return {"criterion": criterion, "optimizer": optimizer, "model_loss": model_loss, "epochs": epochs, "make_labels_one_hot": make_labels_one_hot}
 
 def build_training_from_config(config, model, globals):
     opt_args = copy.deepcopy(config["optimizer"]["args"])

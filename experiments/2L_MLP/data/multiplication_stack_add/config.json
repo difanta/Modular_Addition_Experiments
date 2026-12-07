@@ -1,0 +1,12 @@
+{
+    "input_mode": "stack",
+    "sizes": [
+        113,
+        113,
+        113
+    ],
+    "activations": [
+        "addition",
+        "identity"
+    ]
+}

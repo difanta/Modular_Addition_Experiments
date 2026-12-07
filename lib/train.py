@@ -17,7 +17,7 @@ def train(
     device: torch.device, 
     lr_scheduler: Optional[LRScheduler] = None,
     output_stats_every: int | None = 1,
-    make_labels_onehot = False,
+    make_labels_one_hot = False,
     model_loss: Any = None
     ):
   loss_train: List[float] = []
@@ -36,7 +36,7 @@ def train(
         inputs = [inpt.to(device) for inpt in inputs]
         optimizer.zero_grad()
         output = model(inputs)
-        label = one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_onehot else label.to(device=device, dtype=torch.long)
+        label = one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_one_hot else label.to(device=device, dtype=torch.long)
 
         model_loss_value = model_loss(model) if model_loss is not None else 0.0
         loss = criterion(output, label) + model_loss_value
@@ -44,7 +44,7 @@ def train(
         total_loss_train += loss.item() # type: ignore
         n_train_batches += 1
 
-        n_correct_train += (output.argmax(-1) == (label.argmax(-1) if make_labels_onehot else label)).sum().item()
+        n_correct_train += (output.argmax(-1) == (label.argmax(-1) if make_labels_one_hot else label)).sum().item()
         total_n_train += inputs[0].size(0)
 
         loss.backward() # type: ignore
@@ -67,14 +67,14 @@ def train(
         for inputs, label in dataloader_val:
           inputs = [inpt.to(device) for inpt in inputs]
           output = model(inputs)
-          label = one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_onehot else label.to(device=device, dtype=torch.long)
+          label = one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_one_hot else label.to(device=device, dtype=torch.long)
           model_loss_value = model_loss(model) if model_loss is not None else 0.0
           loss = criterion(output, label) + model_loss_value
           total_model_loss_val += model_loss_value
           total_loss_val += loss.item() # type: ignore
           n_val_batches += 1
 
-          n_correct_val += (output.argmax(-1) == (label.argmax(-1) if make_labels_onehot else label)).sum().item()
+          n_correct_val += (output.argmax(-1) == (label.argmax(-1) if make_labels_one_hot else label)).sum().item()
           total_n_val += inputs[0].size(0)
 
       # loss and acc, norm statistics
@@ -103,7 +103,7 @@ def test(
   dataloader_test: DataLoader,
   device: torch.device, 
   output_stats: bool = True,
-  make_labels_onehot = False,
+  make_labels_one_hot = False,
   model_loss: Any = None
   ):
   model.eval()
@@ -111,11 +111,11 @@ def test(
   for inputs, label in dataloader_test:
     inputs = [inpt.to(device) for inpt in inputs]
     output = model(inputs)
-    label = one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_onehot else label.to(device=device, dtype=torch.long)
+    label = one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_one_hot else label.to(device=device, dtype=torch.long)
     loss += criterion(output, label) + model_loss(model) if model_loss is not None else 0.0
     n_batches_test += 1
 
-    n_correct += (output.argmax(-1) == (label.argmax(-1) if make_labels_onehot else label)).sum().item()
+    n_correct += (output.argmax(-1) == (label.argmax(-1) if make_labels_one_hot else label)).sum().item()
     total_n += inputs[0].size(0)
 
   loss_test = loss.item()/n_batches_test # type: ignore

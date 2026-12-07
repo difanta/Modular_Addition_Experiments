@@ -1,0 +1,12 @@
+{
+    "input_mode": "cat",
+    "sizes": [
+        113,
+        113,
+        113
+    ],
+    "activations": [
+        "relu",
+        "identity"
+    ]
+}

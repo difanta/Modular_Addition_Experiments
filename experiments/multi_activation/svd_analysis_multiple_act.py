@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 from lib.utility import get_dft_basis, get_dht_basis, get_ln_dht_basis
 from experiments.multi_activation.model import MultipleActivationMLP
 from lib.visualization import visualize_2D_matrix
-from lib.utility import load_configs_and_stats, build_model_from_config
+from lib.utility import load, build_model_from_config
 
 torch.set_printoptions(precision=2, sci_mode=False)
 
@@ -21,7 +21,7 @@ module = 113
 
 PATH = sys.path[0] + "/data/multiplication_multi-mlp_gumbel-hard"
 
-state_dict, config, stats, training_config = load_configs_and_stats(path=PATH, device=device, weights_only=True)
+state_dict, config, stats, training_config = load(path=PATH, device=device, weights_only=True)
 model = build_model_from_config(MultipleActivationMLP, state_dict, config, device, substitutions=[], strict=True)
 
 model.eval()

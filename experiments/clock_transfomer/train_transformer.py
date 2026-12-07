@@ -8,7 +8,7 @@ from torchinfo import summary
 from torch.nn import CrossEntropyLoss
 from torch.optim import AdamW
 from lib.train import train, cross_entropy_high_precision
-from lib.utility import get_best_accelerator
+from lib.utility import build_model_from_config, get_best_accelerator, load, new_build_training_from_config, save
 import json
 
 device = get_best_accelerator()
@@ -28,7 +28,20 @@ test_loader = DataLoader(test_dataset, batch_size=len(test_dataset)+1, shuffle=F
 
 # Model
 
-model = Transformer(d_model=128, n_heads=1, mlp_dim_multiplier=4, vocab_size=module, n_layers=1, constant_attn=False).to(device)
+DIR_NAME = "transformer_clock_1"
+
+#state_dict, config, stats, training_config = load(path=f"{sys.path[0]}/data/{DIR_NAME}/", device=device, weights_only=True)
+
+config = {
+    "d_model": 128,
+    "n_heads": 4,
+    "mlp_dim_multiplier": 4,
+    "vocab_size": module,
+    "n_layers": 1,
+    "constant_attn": False
+}
+
+model = build_model_from_config(Transformer, None, config, device, substitutions=[], strict=True).to(device)
 
 inputs, label = next(iter(train_loader))
 inputs, label = [inpt.to(device) for inpt in inputs], label.to(device)
@@ -37,32 +50,35 @@ summary(model, input_data=[inputs])
 
 # Training
 
-criterion = CrossEntropyLoss()
-optimizer = AdamW(lr=0.001, params=model.parameters(), weight_decay=1.0)
-epochs = 10000
+training_config = (lambda model: {
+    "criterion": { "class": CrossEntropyLoss, "args": {} },
+    "optimizer": {
+        "class": AdamW,
+        "args": {
+            "lr": 0.001,
+            "params": model.parameters(),
+            "weight_decay": 1.0
+        }
+    },
+    "model_loss": None,
+    "epochs": 10000,
+    "make_labels_one_hot": False
+}).__code__
 
-loss_train, loss_val, acc_train, acc_val, norm, grad_norm = train(model=model, optimizer=optimizer, criterion=criterion, dataloader_train=train_loader, dataloader_val=val_loader, epochs=epochs, device=device, output_stats_every=1, make_labels_onehot=True)
+training_config = new_build_training_from_config(training_config, model, globals())
 
-PATH = "/data/mlp_cat_quadr"
-choice = input(f"wish to save to '{PATH}'? y for yes, default no: ")
-PATH = sys.path[0] + PATH
+loss_train, loss_val, acc_train, acc_val, norm, grad_norm = train(model=model, optimizer=training_config["optimizer"], criterion=training_config["criterion"], dataloader_train=train_loader, dataloader_val=val_loader, epochs=training_config["epochs"], device=device, output_stats_every=1, make_labels_one_hot=training_config["make_labels_one_hot"])
 
-if choice.lower() == "y":
-    torch.save(model.state_dict(), PATH+".pt")
+DIR_NAME = "transformer_clock_2"
+choice = input(f"wish to save as '{DIR_NAME}'? y for yes, r for rename, default no: ").strip().lower()
 
-    with open(PATH+".json", 'w') as f:
-        json.dump({"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm}, f, indent=4)
-
-    print(f"Saved to {PATH+".pt"} and {PATH+".json"}")
+if choice == "y":
+    save(model, f"{sys.path[0]}/data/{DIR_NAME}/", config, training_config, stats={"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm})
 elif choice == 'r':
-    PATH = input(f"input the path: ").strip().lower()
-    PATH = sys.path[0] + PATH
+    DIR_NAME = input(f"input the path, relative to the file location: ").strip().lower()
 
-    if PATH != "":
-        torch.save(model.state_dict(), PATH+".pt")
-        with open(PATH+".json", 'w') as f:
-            json.dump({"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm}, f, indent=4)
-        print(f"Saved to {PATH+".pt"} and {PATH+".json"}")
+    if DIR_NAME != "":
+        save(model, f"{sys.path[0]}/data/{DIR_NAME}/", config, training_config, stats={"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm})
     else:
         print("Empty Path provided: Not saving")
 else:
