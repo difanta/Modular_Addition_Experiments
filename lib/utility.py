@@ -1,6 +1,83 @@
+import copy
+import json
 import math
-
+import types
 import torch
+import marshal
+
+def load_configs_and_stats(path, weights_only, device):
+    state_dict = torch.load(path+'.pt', weights_only=weights_only, map_location=torch.device(device))
+
+    config = None
+    with open(path+'_config.json', 'r') as f:
+        config = json.load(f)
+
+    stats = None
+    with open(path+".json", 'r') as f:
+        stats = json.load(f)
+
+    training_config = None
+    with open(path+"_training.json", "rb") as f:
+        training_config = marshal.load(f)
+
+    return state_dict, config, stats, training_config
+
+def build_model_from_config(model_class, state_dict, config, device, substitutions: list[dict[str, str]], strict=True):
+    model = model_class(**config).to(device)
+
+    if state_dict is not None:
+        remapped_state_dict = {}
+        
+        for k, v in state_dict.items():
+            new_key = k
+
+            for old, new in substitutions:
+                if k.__contains__(old):
+                    new_key = k.replace(old, new)
+
+            remapped_state_dict[new_key] = v
+        
+        model.load_state_dict(remapped_state_dict, strict=strict)
+    
+    return model
+
+def save(model, path, config, training_config, stats):
+    torch.save(model.state_dict(), path+".pt")
+
+    with open(path+"_config.json", 'w') as f:
+        json.dump(config, f, indent=4)
+
+    with open(path+".json", 'w') as f:
+        json.dump(stats, f, indent=4)
+
+    with open(path+"_training.json", 'wb') as f:
+        marshal.dump(training_config, f)
+
+    print(f"Saved to {path} .pt, .json, _config.json, ._training.json")
+
+def build_training_from_config(config, model, globals):
+    opt_args = copy.deepcopy(config["optimizer"]["args"])
+    param_groups_builder = types.FunctionType(opt_args["param_groups_builder"]["func"], globals=globals)
+    args = opt_args["param_groups_builder"]["args"]
+
+    opt_args["params"] = param_groups_builder(model, **args)
+    del opt_args["param_groups_builder"]
+
+    criterion_builder = types.FunctionType(config["criterion"]["func"], globals=globals)()
+    criterion = criterion_builder(**config["criterion"]["args"])
+
+    optimizer_builder = types.FunctionType(config["optimizer"]["func"], globals=globals)()
+    optimizer = optimizer_builder(**opt_args)
+
+    model_loss_class = types.FunctionType(config["model_loss"]["func"], globals=globals)
+    model_loss = None
+    if model_loss_class is not None:
+        model_loss = model_loss_class(**config["model_loss"]["args"])
+
+    epochs = config["epochs"]
+    make_labels_one_hot = config["make_labels_one_hot"]
+
+    return criterion, optimizer, model_loss, epochs, make_labels_one_hot
 
 def get_best_accelerator():
   device = None
@@ -45,28 +122,57 @@ def get_dht_basis(N, device='cpu', dtype=torch.float32):
 
     # Compute the cas function: cas(θ) = cos(θ) + sin(θ)
     # cas(2π·j·k/N)
-    W = torch.cos(2 * torch.pi * j * k / N) + torch.sin(2 * torch.pi * j * k / N)
+    theta = 2 * torch.pi * j * k / N
+    W = torch.cos(theta) + torch.sin(theta)
 
     # Normalize to make it orthogonal (so that W @ W.T == I)
     W = W / torch.sqrt(torch.tensor(float(N), device=device))
 
     return W.to(dtype)
 
-def get_ln_dft_basis(N, device='cpu', dtype=torch.complex64):
-    """
-    Returns the N x N unitary DLFT matrix.
-    """
-    # Create indices from 0 to N-1
-    n = torch.arange(N, device=device) 
-    
-    # Create a 2D grid of indices (N, N) using outer product
+def find_primitive_root(p):
+        # Factor p-1
+        phi = p - 1
+        factors = set()
+        n = phi
+        d = 2
+        while d * d <= n:
+            while n % d == 0:
+                factors.add(d)
+                n //= d
+            d += 1
+        if n > 1:
+            factors.add(n)
+        # Find smallest g such that g^(phi/q) != 1 mod p for all prime factors q of phi
+        for g in range(2, p):
+            if all(pow(g, phi // q, p) != 1 for q in factors):
+                return g
+        raise Exception(f"Could not find a primitive root of {p}")
+
+def get_ln_dht_basis(N, device='cpu', dtype=torch.float32):
+    # Step 1: Find a primitive root g of GF(p)
+    p=113
+    g = find_primitive_root(113)
+    print(g, N)
+
+    dlog = torch.zeros(N, device=device, dtype=torch.float64)
+    power = 1
+    for d in range(p - 1):
+        dlog[power] = d
+        power = (power * g) % p
+    if N > p:
+        dlog[p:] = dlog[:N - p] 
+
+    n = torch.arange(N, device=device)
+
     j, k = torch.meshgrid(n, n, indexing='ij')
-    
-    # Compute the complex exponential
-    # Note: In PyTorch, '1j' is the imaginary unit
-    W = torch.pow(j, -2j * torch.pi * k / (N-1))
-    W[0] = torch.zeros((W.size(0)), device=device)
-    W[:,0] = torch.zeros((W.size(0)), device=device)
+    theta = 2 * torch.pi * dlog[j] * k / (p - 1)
+
+    W = torch.cos(theta) # cas = cos + sin
+    W = W / torch.sqrt(torch.tensor(float(p-1), device=device))
+
+    W[0] = 0
+    W[:,0] = 0
     W[0,0] = 1
 
     return W.to(dtype)

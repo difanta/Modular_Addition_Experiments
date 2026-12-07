@@ -1,7 +1,7 @@
 import sys
 
 from lib.utility import get_best_accelerator
-from analysis.clock_transfomer.model import Transformer, remap_and_load_state_dict
+from experiments.clock_transfomer.model import Transformer, remap_and_load_state_dict
 import torch
 import matplotlib.pyplot as plt
 import numpy as np

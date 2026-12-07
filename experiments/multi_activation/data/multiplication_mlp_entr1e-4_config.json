@@ -1,0 +1,5 @@
+{
+  "num_tokens": 2,
+  "sizes": [113, 113, 113],
+  "activations": ["relu", "quadratic", "tanh", "identity"]
+}

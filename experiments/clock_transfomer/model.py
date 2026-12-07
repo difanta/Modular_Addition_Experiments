@@ -127,12 +127,9 @@ class Transformer(Module):
             self.blocks.append(TransformerBlock(d_model, n_heads, mlp_dim_multiplier, constant_attn))
         self.unembed = Linear(d_model, vocab_size)
 
-    def forward(self, a, b, module = None):
-        x = None
-        if module is not None:
-            x = torch.stack((self.embedding(a), self.embedding(b), self.embedding(module)), dim=1)
-        else:
-            x = torch.stack((self.embedding(a), self.embedding(b)), dim=1)
+    def forward(self, tokens: list[torch.Tensor]):
+        a,b = tokens
+        x = torch.stack((self.embedding(a), self.embedding(b)), dim=1)
         
         x = self.pos_encoding_out = self.pos_encoding(x)
 

@@ -22,7 +22,8 @@ class MLP(Module):
                 self.blocks.append(resolve_activation_name(activations[idx-1]))
             previous_size = hidden_multiplier*size
 
-    def forward(self, a, b):
+    def forward(self, tokens: list[torch.Tensor]):
+        a,b = tokens
         if self.input_mode == "stack":
             x = torch.stack([one_hot(a, self.input_size).to(dtype=torch.float),one_hot(b, self.input_size).to(dtype=torch.float)], dim=1)
         elif self.input_mode == "cat":

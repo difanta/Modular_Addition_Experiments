@@ -1,7 +1,7 @@
 import sys
 
-from lib.dataset import createBinaryModularData, randomSplit, CustomBinaryDataset
-from analysis.clock_transfomer.model import Transformer, remap_and_load_state_dict
+from lib.dataset import createBinaryModularData, randomSplit, CustomDataset
+from experiments.clock_transfomer.model import Transformer, remap_and_load_state_dict
 import torch
 from torch.utils.data import DataLoader
 import json
@@ -19,7 +19,7 @@ module = 113
 # Dataset
 
 data = createBinaryModularData(module, lambda i,j: i+j)
-train_dataset, val_dataset, test_dataset = (CustomBinaryDataset(data, indices) for indices in randomSplit(data.size(0), fractions=(0.0, 1.0, 0), device=data.device))
+train_dataset, val_dataset, test_dataset = (CustomDataset(data, indices) for indices in randomSplit(data.size(0), fractions=(0.0, 1.0, 0), device=data.device))
 
 val_loader = DataLoader(val_dataset, batch_size=len(val_dataset), shuffle=False, pin_memory=True)
 

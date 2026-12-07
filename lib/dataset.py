@@ -15,19 +15,6 @@ def randomSplit(n: int, fractions: Tuple[float, float, float], device) -> Tuple[
 
     return indexes[0:train_length], indexes[train_length : (train_length + val_length)], indexes[(train_length + val_length):]
 
-class CustomBinaryDataset(Dataset):
-    def __init__(self, data, indexes):
-        super().__init__()
-        self.data = data
-        self.indexes = indexes
-
-    def __len__(self):
-        return len(self.indexes)
-
-    def __getitem__(self, index) -> Any:
-        a, b, label = self.data[self.indexes[index]]
-        return a, b, label
-
 class CustomDataset(Dataset):
     def __init__(self, data, indexes):
         super().__init__()

@@ -1,15 +1,15 @@
 import sys
 
-from lib.dataset import CustomDataset, createBinaryModularData, createBinaryModularData, randomSplit, CustomBinaryDataset
+from lib.dataset import CustomDataset, createBinaryModularData, createBinaryModularData, randomSplit
 import torch
 from torch.utils.data import DataLoader
 from torchinfo import summary
-from torch.nn import MSELoss, CrossEntropyLoss
+from torch.nn import MSELoss
 from torch.optim import AdamW
-from lib.train import train, cross_entropy_high_precision
+from lib.train import train
 from lib.utility import get_best_accelerator
 import json
-from analysis.multi_activation.model import MultipleActivationMLP
+from model import MLP
 
 device = get_best_accelerator()
 print(device)
@@ -18,7 +18,7 @@ module = 113
 
 # Dataset
 
-data = createBinaryModularData(module, lambda i,j: i+j)
+data = createBinaryModularData(module, lambda i,j: i*j)
 alpha = 0.3
 train_dataset, val_dataset, test_dataset = (CustomDataset(data, indices) for indices in randomSplit(data.size(0), fractions=(alpha, 1-alpha, 0.0), device=data.device))
 
@@ -28,7 +28,7 @@ test_loader = DataLoader(test_dataset, batch_size=len(test_dataset)+1, shuffle=F
 
 # Model
 
-model = MultipleActivationMLP(num_tokens=2, sizes=[113, 113, 113], activations=["quadratic"]).to(device)
+model = MLP("stack", [113, 113, 113], ["multiplication", "identity"]).to(device)
 
 inputs, label = next(iter(train_loader))
 inputs, label = [inpt.to(device) for inpt in inputs], label.to(device)
@@ -43,12 +43,12 @@ epochs = 20000
 
 loss_train, loss_val, acc_train, acc_val, norm, grad_norm = train(model=model, optimizer=optimizer, criterion=criterion, dataloader_train=train_loader, dataloader_val=val_loader, epochs=epochs, device=device, output_stats_every=1, make_labels_onehot=True)
 
-PATH = "/data/mlp_multi_mse"
+PATH = "/data/multiplication_mlp_stack_mult_mse"
 choice = input(f"wish to save to '{PATH}'? y for yes, r for rename, default no: ").strip().lower()
 PATH = sys.path[0] + PATH
 
 if choice == "y":
-    torch.save(model.state_dict(), PATH+".pt")
+    torch.save(model.state_dict(),  PATH+".pt")
 
     with open(PATH+".json", 'w') as f:
         json.dump({"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm}, f, indent=4)

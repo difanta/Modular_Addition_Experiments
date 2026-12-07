@@ -1,6 +1,6 @@
 from typing import Any, List, Optional
 import torch
-from torch.nn import Module, MSELoss
+from torch.nn import Module
 from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LRScheduler
 from torch.utils.data import DataLoader
@@ -17,7 +17,8 @@ def train(
     device: torch.device, 
     lr_scheduler: Optional[LRScheduler] = None,
     output_stats_every: int | None = 1,
-    make_labels_onehot = False
+    make_labels_onehot = False,
+    model_loss: Any = None
     ):
   loss_train: List[float] = []
   loss_val: List[float] = []
@@ -29,21 +30,24 @@ def train(
   try:
     for epoch in range(epochs):
       model.train()
-      n_train_batches, total_loss_train, n_correct_train, total_n_train, total_grad_norm = 0, 0, 0, 0, 0
+      n_train_batches, total_loss_train, n_correct_train, total_n_train, total_grad_norm, total_model_loss = 0, 0, 0, 0, 0, 0
 
       for inputs, label in dataloader_train:
         inputs = [inpt.to(device) for inpt in inputs]
         optimizer.zero_grad()
         output = model(inputs)
-        label = torch.nn.functional.one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_onehot else label.to(device=device, dtype=torch.long)
-        loss = criterion(output, label)
+        label = one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_onehot else label.to(device=device, dtype=torch.long)
+
+        model_loss_value = model_loss(model) if model_loss is not None else 0.0
+        loss = criterion(output, label) + model_loss_value
+        total_model_loss += model_loss_value.item() # type: ignore
         total_loss_train += loss.item() # type: ignore
         n_train_batches += 1
 
         n_correct_train += (output.argmax(-1) == (label.argmax(-1) if make_labels_onehot else label)).sum().item()
         total_n_train += inputs[0].size(0)
 
-        loss.backward()
+        loss.backward() # type: ignore
         total_grad_norm += calc_grad_norm(model, name_exploded_gradients=True)
         optimizer.step()
 
@@ -55,15 +59,18 @@ def train(
       norm.append(total_norm)
       avg_grad_norm = total_grad_norm/n_train_batches
       grad_norm.append(avg_grad_norm)
+      avg_model_loss = total_model_loss/n_train_batches
 
-      n_val_batches, total_loss_val, n_correct_val, total_n_val = 0, 0, 0, 0
+      n_val_batches, total_loss_val, n_correct_val, total_n_val, total_model_loss_val = 0, 0, 0, 0, 0
       with torch.no_grad():
         model.eval()
         for inputs, label in dataloader_val:
           inputs = [inpt.to(device) for inpt in inputs]
           output = model(inputs)
-          label = torch.nn.functional.one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_onehot else label.to(device=device, dtype=torch.long)
-          loss = criterion(output, label)
+          label = one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_onehot else label.to(device=device, dtype=torch.long)
+          model_loss_value = model_loss(model) if model_loss is not None else 0.0
+          loss = criterion(output, label) + model_loss_value
+          total_model_loss_val += model_loss_value
           total_loss_val += loss.item() # type: ignore
           n_val_batches += 1
 
@@ -75,11 +82,12 @@ def train(
       loss_val.append(avg_loss_val) 
       total_acc_val = 100.0 * n_correct_val / total_n_val
       acc_val.append(total_acc_val)
+      avg_model_loss_val = total_model_loss_val/n_val_batches
 
       # print statistics every 'output_stats_every' epochs
       if output_stats_every is not None and epoch % output_stats_every == 0:
-        print(f"epoch: {epoch+1} lr: {optimizer.param_groups[0]['lr']:.0e} -> Loss: {avg_loss_train:.8f}, Acc: {total_acc_train:.2f}%",end=" ---------------- ")
-        print(f"Val_Loss: {avg_loss_val:.8f}, Val_Acc: {total_acc_val:.2f}%, Norm: {total_norm:.2f}, Grad Norm: {avg_grad_norm:.6f}")
+        print(f"epoch: {epoch+1} lr: {optimizer.param_groups[0]['lr']:.0e} -> Loss: {avg_loss_train:.8f}, Acc: {total_acc_train:.2f}%, Model Loss: {avg_model_loss:.6f}",end=" ---------------- ")
+        print(f"Val_Loss: {avg_loss_val:.8f}, Val_Acc: {total_acc_val:.2f}%, Norm: {total_norm:.2f}, Grad Norm: {avg_grad_norm:.6f}, Model Loss: {avg_model_loss_val:.6f}")
 
       if lr_scheduler:
         lr_scheduler.step()
@@ -94,18 +102,20 @@ def test(
   criterion: Any, 
   dataloader_test: DataLoader,
   device: torch.device, 
-  output_stats: bool = True
+  output_stats: bool = True,
+  make_labels_onehot = False,
+  model_loss: Any = None
   ):
   model.eval()
   n_batches_test, loss, n_correct,  total_n = 0, 0, 0, 0
   for inputs, label in dataloader_test:
     inputs = [inpt.to(device) for inpt in inputs]
     output = model(inputs)
-    label = label.to(device=device, dtype=torch.long)
-    loss += criterion(output, label)
+    label = one_hot(label.to(device=device), 113).to(dtype=torch.float) if make_labels_onehot else label.to(device=device, dtype=torch.long)
+    loss += criterion(output, label) + model_loss(model) if model_loss is not None else 0.0
     n_batches_test += 1
 
-    n_correct += (output.argmax(-1) == label).sum().item()
+    n_correct += (output.argmax(-1) == (label.argmax(-1) if make_labels_onehot else label)).sum().item()
     total_n += inputs[0].size(0)
 
   loss_test = loss.item()/n_batches_test # type: ignore

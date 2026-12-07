@@ -3,17 +3,16 @@ from typing import Callable, Tuple
 import torch
 from lib.visualization import visualize_2D_matrix
 
-def match_lowrank_disordered_basis_with_known_ordered_one(known, lowrank, name=None):
-    Q_k, _ = torch.linalg.qr(known, mode='reduced')
-    Q_l, _ = torch.linalg.qr(lowrank, mode='reduced')
+def match_and_calc_PK_vs_known(known, lowrank, name=None):
+    #known, _ = torch.linalg.qr(known, mode='reduced')
 
-    rows_energy = torch.linalg.vector_norm(Q_k.mH @ Q_l, dim=1, ord=2) ** 2
+    rows_energy = torch.linalg.vector_norm(known.mH @ lowrank, dim=1, ord=2) ** 2
     ordered_indices = torch.argsort(rows_energy, descending=True)
 
     k = lowrank.size(1)
     if name is not None:
         print(f"\n{name} basis top-{k} matched components index and energy: \n\t", ordered_indices[:k], rows_energy[ordered_indices[:k]])
-    return known[:, ordered_indices[:k]]
+    return known[:, ordered_indices[:k]], rows_energy[ordered_indices[:k]].sum().item()/k
 
 def calc_fraction_variance_explained(S, k):
     return torch.sum((S[:k]**2) / torch.sum(S**2)).item()
@@ -26,8 +25,8 @@ def k_from_energy_ratio(S, min_fraction_energy_explained=0.95):
     for i in range(N):
         cumulated_energy += (S[i] ** 2) / total_energy
         if cumulated_energy >= min_fraction_energy_explained:
-            return i+1, cumulated_energy.item()
-    return N, cumulated_energy.item()
+            return i+1
+    return N
 
 def effective_rank(S):
     probs = (S**2)/torch.sum(S**2)
@@ -48,14 +47,18 @@ def select_lowrank(U,S,Vh,k):
 def calc_pk(left, right):
     k = float(min(left.size(1), right.size(1)))
 
-    Q_l, _ = torch.linalg.qr(left, mode='reduced')
-    Q_r, _ = torch.linalg.qr(right, mode='reduced')
+    #left, _ = torch.linalg.qr(left, mode='reduced')
 
-    return ((torch.linalg.matrix_norm(Q_l.mH @ Q_r, ord='fro') ** 2) / k).item()
+    return ((torch.linalg.matrix_norm(left.mH @ right, ord='fro') ** 2) / k).item()
 
-def lowrank_svd(matrix: torch.Tensor):
+def lowrank_svd(matrix: torch.Tensor, use_effective_rank=True):
     U,S,Vh = torch.linalg.svd(matrix)
-    k = effective_rank(S)
+
+    k = 0
+    if use_effective_rank:
+        k = effective_rank(S)
+    else:
+        k = k_from_energy_ratio(S, 0.95)
 
     U_k,S_k,Vh_k = select_lowrank(U,S,Vh,k)
     return U_k, S_k, Vh_k, k, calc_fraction_variance_explained(S, k)
@@ -64,14 +67,14 @@ def match_and_calc_PK(U,V, name, bases: list[Tuple[Callable[[int, str, torch.dty
     for lowrank_basis, lowrank_name in [(U, "U"), (V.mH, "Vh")]:
         for basis_builder, basis_name, dtype, show in bases:
             basis = basis_builder(lowrank_basis.size(0), lowrank_basis.device, dtype)
-            matched = match_lowrank_disordered_basis_with_known_ordered_one(basis, lowrank_basis.to(dtype=basis.dtype))#, name=basis_name)
-            pk = calc_pk(matched, lowrank_basis.to(dtype=basis.dtype))
+            matched, pk = match_and_calc_PK_vs_known(basis, lowrank_basis.to(dtype=basis.dtype))#, name=basis_name)
             print(f"PK: {basis_name} basis, {lowrank_name} of {name}: {pk}")
 
-            rand_matrix_lowerbound = lowrank_basis.size(1)/lowrank_basis.size(0)
+            rand_Q, _ = torch.linalg.qr(torch.randn((lowrank_basis.size(0),lowrank_basis.size(0)), device=lowrank_basis.device, dtype=lowrank_basis.dtype))
+            _, rand_matrix_lowerbound = match_and_calc_PK_vs_known(rand_Q, lowrank_basis) #lowrank_basis.size(1)/lowrank_basis.size(0)
             if not math.isclose(rand_matrix_lowerbound, 1.0):
                 adjusted_pk = (pk-rand_matrix_lowerbound)/(1.0-rand_matrix_lowerbound)
-                print(f"adjusted pk in range [max=1.0, min=PK({lowrank_name}, rand({lowrank_basis.size(0)}))={rand_matrix_lowerbound:.2f}]: {adjusted_pk}")
+                print(f"adjusted pk in range [max=1.0, min=PK({lowrank_name}, rand({lowrank_basis.size(0)}))={rand_matrix_lowerbound:.2f} vs {lowrank_basis.size(1)/lowrank_basis.size(0):.2f}]: {adjusted_pk}")
             else:
                 print(f"{lowrank_name} is full-size, if it is also full column rank the PK will always be 1.0")
 
