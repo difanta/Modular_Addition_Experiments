@@ -28,7 +28,7 @@ module = 113
 
 # Dataset
 
-data = createBinaryModularData(module, lambda i,j: i*j)
+data = createBinaryModularData(module, lambda i,j: i+j)
 alpha = 0.4
 train_dataset, val_dataset, test_dataset = (CustomDataset(data, indices) for indices in randomSplit(data.size(0), fractions=(alpha, 1-alpha, 0.0), device=data.device))
 
@@ -38,13 +38,13 @@ test_loader = DataLoader(test_dataset, batch_size=len(test_dataset)+1, shuffle=F
 
 # Model
 
-DIR_NAME = "multiplication_multi-mlp_softmax"
+DIR_NAME = "i+j_identity-mlp_softmax"
 #state_dict, config, stats, training_config = load(path=f"{sys.path[0]}/data/{DIR_NAME}/", weights_only=True, device=device)
 
 config = {
   "num_tokens": 2,
   "sizes": [113, 113, 113],
-  "activations": ["relu", "quadratic", "tanh", "identity"]
+  "activations": ["identity"]
 }
 
 model = build_model_from_config(MultipleActivationMLP, None, config, device, substitutions=[], strict=True)
@@ -72,7 +72,7 @@ training_config = {
         }
     },
     "model_loss": { "func": activation_weights_loss.__code__, "args": { "factor": 1e-3 } },
-    "epochs": 20000,
+    "epochs": 10000,
     "make_labels_one_hot": True
 }
 
@@ -85,11 +85,11 @@ choice = input(f"wish to save as '{DIR_NAME}'? y for yes, r for rename, default 
 if choice == "y":
     save(model, f"{sys.path[0]}/data/{DIR_NAME}/", config, training_config, stats={"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm})
 elif choice == 'r':
-    DIR_NAME = input(f"input the path, relative to the file location: ").strip().lower()
+    DIR_NAME = input(f"input the name under which to save: ").strip().lower()
 
     if DIR_NAME != "":
         save(model, f"{sys.path[0]}/data/{DIR_NAME}/", config, training_config, stats={"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm})
     else:
-        print("Empty Path provided: Not saving")
+        print("Empty name provided: Not saving")
 else:
     print("Not saved")

@@ -45,7 +45,7 @@ summary(model, input_data=[inputs])
 
 # Training
 
-training_config = (lambda model: {
+training_config_func = (lambda model: {
     "criterion": { "class": MSELoss, "args": {} },
     "optimizer": {
         "class": AdamW,
@@ -60,20 +60,20 @@ training_config = (lambda model: {
     "make_labels_one_hot": True
 }).__code__
 
-training_config = new_build_training_from_config(training_config, model, globals())
+training_config = new_build_training_from_config(training_config_func, model, globals())
 
 loss_train, loss_val, acc_train, acc_val, norm, grad_norm = train(model=model, optimizer=training_config["optimizer"], criterion=training_config["criterion"], dataloader_train=train_loader, dataloader_val=val_loader, epochs=training_config["epochs"], device=device, output_stats_every=1, make_labels_one_hot=training_config["make_labels_one_hot"])
 
 choice = input(f"wish to save as '{DIR_NAME}'? y for yes, r for rename, default no: ").strip().lower()
 
 if choice == "y":
-    save(model, f"{sys.path[0]}/data/{DIR_NAME}/", config, training_config, stats={"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm})
+    save(model, f"{sys.path[0]}/data/{DIR_NAME}/", config, training_config_func, stats={"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm})
 elif choice == 'r':
-    DIR_NAME = input(f"input the path, relative to the file location: ").strip().lower()
+    DIR_NAME = input(f"input the name under which to save: ").strip().lower()
 
     if DIR_NAME != "":
-        save(model, f"{sys.path[0]}/data/{DIR_NAME}/", config, training_config, stats={"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm})
+        save(model, f"{sys.path[0]}/data/{DIR_NAME}/", config, training_config_func, stats={"loss_train": loss_train, "acc_train": acc_train, "loss_val": loss_val, "acc_val": acc_val, "norm": norm, "grad_norm": grad_norm})
     else:
-        print("Empty Path provided: Not saving")
+        print("Empty name provided: Not saving")
 else:
     print("Not saved")

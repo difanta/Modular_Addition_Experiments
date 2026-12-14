@@ -9,6 +9,20 @@ class Quadratic(Module):
     def forward(self, x):
         return x ** 2
 
+class ThirdPow(Module):
+    def __init__(self):
+        super().__init__()
+
+    def forward(self, x):
+        return x ** 3
+
+class Quartic(Module):
+    def __init__(self):
+        super().__init__()
+
+    def forward(self, x):
+        return x ** 4
+
 class Multiplication(Module):
     def __init__(self):
         super().__init__()
@@ -33,6 +47,10 @@ def resolve_activation_name(s: str) -> Module:
     elif s=="tanh":
         return Tanh()
     elif s=="quadratic":
+        return Quadratic()
+    elif s=="third-pow":
+        return Quadratic()
+    elif s=="quartic":
         return Quadratic()
     elif s=="multiplication":
         return Multiplication()

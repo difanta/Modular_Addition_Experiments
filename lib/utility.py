@@ -1,6 +1,7 @@
 import copy
 import json
 import math
+import os
 import types
 import torch
 import marshal
@@ -35,7 +36,12 @@ def load_stats_and_model(path, weights_only, device):
 
     return state_dict, stats
 
-def save(model, path, config, training_config, stats):
+def save(model, path: str, config, training_config, stats):
+    try:
+        os.mkdir(path[:-1])
+    except:
+        pass
+    
     torch.save(model.state_dict(), path+PARAMETERS_FILENAME)
 
     with open(path+CONFIG_FILENAME, 'w') as f:
@@ -135,7 +141,7 @@ def get_dft_basis(N, device='cpu', dtype=torch.complex64):
 
     return W.to(dtype)
 
-def get_dht_basis(N, device='cpu', dtype=torch.float32):
+def get_dht_basis(N, device='cpu', dtype=torch.float32, unnormalized=False):
     """
     Returns the N x N orthogonal DHT (Discrete Hartley Transform) matrix.
     
@@ -154,8 +160,9 @@ def get_dht_basis(N, device='cpu', dtype=torch.float32):
     theta = 2 * torch.pi * j * k / N
     W = torch.cos(theta) + torch.sin(theta)
 
-    # Normalize to make it orthogonal (so that W @ W.T == I)
-    W = W / torch.sqrt(torch.tensor(float(N), device=device))
+    if not unnormalized:
+        # Normalize to make it orthogonal (so that W @ W.T == I)
+        W = W / torch.sqrt(torch.tensor(float(N), device=device))
 
     return W.to(dtype)
 
@@ -178,9 +185,9 @@ def find_primitive_root(p):
                 return g
         raise Exception(f"Could not find a primitive root of {p}")
 
-def get_ln_dht_basis(N, device='cpu', dtype=torch.float32):
+def get_ln_dht_basis(N, device='cpu', dtype=torch.float32, unnormalized=False):
     # Step 1: Find a primitive root g of GF(p)
-    p=113
+    p=N
     g = find_primitive_root(113)
     print(g, N)
 
@@ -198,13 +205,22 @@ def get_ln_dht_basis(N, device='cpu', dtype=torch.float32):
     theta = 2 * torch.pi * dlog[j] * k / (p - 1)
 
     W = torch.cos(theta) # cas = cos + sin
-    W = W / torch.sqrt(torch.tensor(float(p-1), device=device))
-
     W[0] = 0
     W[:,0] = 0
-    W[0,0] = 1
+    W[0,0] = 1.0
+
+    if not unnormalized:
+        #W = W / torch.sqrt(torch.tensor(float(p-1), device=device))
+        W, _ = torch.linalg.qr(W, mode='reduced')
 
     return W.to(dtype)
+
+def get_ln_dht_mixed_dht_basis(N, device='cpu', dtype=torch.float32):
+    #mult = (get_dht_basis(N, device, dtype, True) * get_ln_dht_basis(N, device, dtype, True)) / torch.sqrt(torch.tensor(float(N), device=device))
+    sum = (get_dht_basis(N, device, dtype) + get_ln_dht_basis(N, device, dtype))
+    #concatenated = torch.cat([get_dht_basis(N, device, dtype), get_ln_dht_basis(N, device, dtype)], dim=1)
+    Q, _ = torch.linalg.qr(sum, mode='reduced')
+    return Q
 
 def get_canonical_basis(N, device='cpu', dtype=torch.float32):
    return torch.eye(N, device=device, dtype=dtype)

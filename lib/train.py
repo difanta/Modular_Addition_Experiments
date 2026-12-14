@@ -40,7 +40,7 @@ def train(
 
         model_loss_value = model_loss(model) if model_loss is not None else 0.0
         loss = criterion(output, label) + model_loss_value
-        total_model_loss += model_loss_value.item() # type: ignore
+        total_model_loss += model_loss_value # type: ignore
         total_loss_train += loss.item() # type: ignore
         n_train_batches += 1
 
