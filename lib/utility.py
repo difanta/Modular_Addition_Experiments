@@ -5,6 +5,7 @@ import os
 import types
 import torch
 import marshal
+from torch import Tensor
 
 PARAMETERS_FILENAME = "parameters.pt"
 CONFIG_FILENAME = "config.json"
@@ -122,7 +123,7 @@ def get_best_accelerator():
     device = torch.device("cpu")
   return device
 
-def get_dft_basis(N, device='cpu', dtype=torch.complex64):
+def get_dft_basis(N: int, device: str | torch.device ='cpu', dtype=torch.complex64) -> Tensor:
     """
     Returns the N x N unitary DFT matrix.
     """
@@ -141,7 +142,7 @@ def get_dft_basis(N, device='cpu', dtype=torch.complex64):
 
     return W.to(dtype)
 
-def get_dht_basis(N, device='cpu', dtype=torch.float32, unnormalized=False):
+def get_dht_basis(N: int, device: str | torch.device ='cpu', dtype=torch.float32, unnormalized=False) -> Tensor:
     """
     Returns the N x N orthogonal DHT (Discrete Hartley Transform) matrix.
     
@@ -185,7 +186,7 @@ def find_primitive_root(p):
                 return g
         raise Exception(f"Could not find a primitive root of {p}")
 
-def get_ln_dht_basis(N, device='cpu', dtype=torch.float32, unnormalized=False):
+def get_ln_dht_basis(N: int, device: str | torch.device ='cpu', dtype=torch.float32, unnormalized=False) -> Tensor:
     # Step 1: Find a primitive root g of GF(p)
     p=N
     g = find_primitive_root(113)
@@ -215,14 +216,14 @@ def get_ln_dht_basis(N, device='cpu', dtype=torch.float32, unnormalized=False):
 
     return W.to(dtype)
 
-def get_ln_dht_mixed_dht_basis(N, device='cpu', dtype=torch.float32):
+def get_ln_dht_mixed_dht_basis(N: int, device: str | torch.device ='cpu', dtype=torch.float32) -> Tensor:
     #mult = (get_dht_basis(N, device, dtype, True) * get_ln_dht_basis(N, device, dtype, True)) / torch.sqrt(torch.tensor(float(N), device=device))
     sum = (get_dht_basis(N, device, dtype) + get_ln_dht_basis(N, device, dtype))
     #concatenated = torch.cat([get_dht_basis(N, device, dtype), get_ln_dht_basis(N, device, dtype)], dim=1)
     Q, _ = torch.linalg.qr(sum, mode='reduced')
     return Q
 
-def get_canonical_basis(N, device='cpu', dtype=torch.float32):
+def get_canonical_basis(N: int, device: str | torch.device ='cpu', dtype=torch.float32) -> Tensor:
    return torch.eye(N, device=device, dtype=dtype)
 
 def complex_sign(z):
